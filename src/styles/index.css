@@ -1,0 +1,9 @@
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input, select, textarea { font: inherit; }
+
+/* Barra de rolagem fina, nas cores do studio */
+* { scrollbar-width: thin; scrollbar-color: #d6b2c3 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #d6b2c3; border-radius: 999px; }
+*::-webkit-scrollbar-thumb:hover { background: #ad879b; }

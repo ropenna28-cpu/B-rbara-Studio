@@ -1,0 +1,35 @@
+# Dependências e build
+node_modules/
+dist/
+dist-ssr/
+
+# Segredos — nunca vão para o repositório
+.env
+.env.*
+!.env.example
+back-end/.env
+
+# Back-end (Python)
+back-end/.venv/
+.venv/
+__pycache__/
+*.pyc
+back-end/dados.sqlite3
+*.sqlite3
+
+# Vercel
+.vercel/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor e sistema
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Script de organização (uso único)
+organizar.ps1
