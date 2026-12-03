@@ -31,6 +31,8 @@ def cfg(chave: str, padrao: str = "") -> str:
 
 
 # ── Banco de dados ────────────────────────────────────────────────────────────
+# Com DATABASE_URL (Render) usa PostgreSQL; sem ela, usa o SQLite abaixo.
+DATABASE_URL: str = cfg("DATABASE_URL").strip()
 DB_PATH: str = cfg("DB_PATH", str(RAIZ / "dados.sqlite3"))
 
 # ── Admin ─────────────────────────────────────────────────────────────────────
@@ -42,9 +44,13 @@ TOKEN_HORAS: int = int(cfg("TOKEN_HORAS", "12"))
 
 # ── CORS ─────────────────────────────────────────────────────────────────────
 CORS_ORIGEM: str = cfg("CORS_ORIGEM", "*")
+# Aceita vários endereços separados por vírgula; ignora barra no final.
+CORS_ORIGENS: list[str] = [o.strip().rstrip("/") for o in CORS_ORIGEM.split(",") if o.strip()] or ["*"]
 
 # ── E-mail (Resend) ──────────────────────────────────────────────────────────
 # RESEND_API_KEY e EMAIL_REMETENTE são lidos em app/core/email.py.
 
 # ── Lembretes ─────────────────────────────────────────────────────────────────
 HORA_LEMBRETE: int = int(cfg("HORA_LEMBRETE", "9"))
+# Chave para o cron externo disparar os lembretes (POST /api/lembretes/disparar)
+LEMBRETE_CHAVE: str = cfg("LEMBRETE_CHAVE")

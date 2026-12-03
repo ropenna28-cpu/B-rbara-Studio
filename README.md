@@ -97,6 +97,26 @@ Os arquivos `.env` têm senhas e chaves e **nunca vão para o GitHub** (estão n
 
 ## Publicação
 
-- **Site:** Vercel (o `vercel.json` já redireciona as rotas para o React). Na Vercel, configure `VITE_API_URL` com o endereço público do back-end.
-- **Back-end:** qualquer serviço que rode Python (Render, Railway, VPS...). Defina as mesmas variáveis do `back-end/.env` e ajuste `CORS_ORIGEM` para o domínio do site.
-- **E-mails para qualquer cliente:** verifique o domínio do studio em [resend.com/domains](https://resend.com/domains) e troque o `EMAIL_REMETENTE`.
+| Parte | Onde | Observação |
+| --- | --- | --- |
+| Banco | PostgreSQL no Render (Free) | o SQLite não serve lá: os arquivos são apagados a cada reinício |
+| API | Web Service no Render (Free) | Root Directory `back-end` |
+| Site | Vercel | Root Directory vazio (o site fica na raiz) |
+| E-mails | Resend | para enviar a qualquer cliente, verifique um domínio |
+
+O back-end escolhe o banco sozinho: com `DATABASE_URL` usa PostgreSQL, e sem ela usa SQLite.
+
+**Render, Web Service:**
+- Build Command: `pip install -r requirements.txt`
+- Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Variáveis: `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_SENHA`, `RESEND_API_KEY`, `EMAIL_REMETENTE`, `CORS_ORIGEM`, `HORA_LEMBRETE`, `LEMBRETE_CHAVE`
+
+**Vercel:** variável `VITE_API_URL` com o endereço da API no Render. Mudou a variável? Faça **Redeploy**.
+
+**Lembretes no plano Free:** o Render desliga a API depois de 15 minutos sem acesso. Crie uma tarefa em [cron-job.org](https://cron-job.org) que chame, de hora em hora:
+
+```
+https://ENDERECO-DA-API.onrender.com/api/lembretes/disparar?chave=SUA_LEMBRETE_CHAVE
+```
+
+O banco Free do Render expira 30 dias depois de criado. Antes disso, faça backup ou mude de plano.

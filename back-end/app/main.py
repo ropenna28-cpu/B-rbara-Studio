@@ -15,9 +15,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.core.config import ADMIN_SENHA, CORS_ORIGEM
+from app.core.config import ADMIN_SENHA, CORS_ORIGENS
 from app.database.connection import criar_tabelas
-from app.routers import agendamentos, auth, kv
+from app.routers import agendamentos, auth, kv, lembretes
 from app.services import lembrete
 
 
@@ -54,8 +54,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[CORS_ORIGEM],
-    allow_credentials=True,
+    allow_origins=CORS_ORIGENS,
+    allow_credentials="*" not in CORS_ORIGENS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -77,8 +77,15 @@ async def _erro_validacao(_: Request, exc: RequestValidationError) -> JSONRespon
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 
+@app.get("/", include_in_schema=False)
+def raiz() -> dict:
+    """Usado pelo Render para saber se o servidor está no ar."""
+    return {"ok": True, "servico": "Bárbara Studio Beauty API"}
+
+
 app.include_router(auth.router)
 app.include_router(agendamentos.router)
+app.include_router(lembretes.router)
 app.include_router(kv.router)   # deve ser o último (captura /{nome})
 
 

@@ -1,32 +1,68 @@
 """
-Conexão com SQLite e criação das tabelas.
+Conexão com o banco e criação das tabelas.
+
+- Com DATABASE_URL no ambiente (Render): usa PostgreSQL.
+- Sem DATABASE_URL (no seu PC): usa SQLite (arquivo dados.sqlite3).
+
+O resto do código escreve SQL com "?" e lê as linhas como dicionário
+(row["coluna"]); esta camada adapta para o banco certo.
 """
+
+from __future__ import annotations
 
 import secrets
 import sqlite3
-from typing import Generator
 
-from app.core.config import DB_PATH
+from app.core.config import DATABASE_URL, DB_PATH
 
-
-def get_conn() -> sqlite3.Connection:
-    """Abre (e retorna) uma conexão com row_factory configurada."""
-    conn = sqlite3.connect(DB_PATH, timeout=10)
-    conn.row_factory = sqlite3.Row
-    return conn
+USANDO_POSTGRES = bool(DATABASE_URL)
 
 
-def get_db() -> Generator[sqlite3.Connection, None, None]:
-    """Dependência FastAPI: abre, entrega e fecha a conexão."""
-    conn = get_conn()
-    try:
-        yield conn
-    finally:
-        conn.close()
+def _url_postgres() -> str:
+    # Aceita também o formato do SQLAlchemy (postgresql+psycopg://)
+    url = DATABASE_URL.replace("postgresql+psycopg://", "postgresql://", 1)
+    return url.replace("postgres://", "postgresql://", 1)
+
+
+class Conexao:
+    """Envolve a conexão: `with get_conn() as conn` grava (commit) e fecha no fim."""
+
+    def __init__(self) -> None:
+        if USANDO_POSTGRES:
+            import psycopg
+            from psycopg.rows import dict_row
+
+            self._conn = psycopg.connect(_url_postgres(), row_factory=dict_row, connect_timeout=15)
+        else:
+            self._conn = sqlite3.connect(DB_PATH, timeout=10)
+            self._conn.row_factory = sqlite3.Row
+
+    def execute(self, sql: str, params: tuple | list = ()):
+        if USANDO_POSTGRES:
+            sql = sql.replace("?", "%s")
+        return self._conn.execute(sql, params)
+
+    def __enter__(self) -> "Conexao":
+        return self
+
+    def __exit__(self, tipo, *_):
+        try:
+            if tipo is None:
+                self._conn.commit()
+            else:
+                self._conn.rollback()
+        finally:
+            self._conn.close()
+        return False
+
+
+def get_conn() -> Conexao:
+    return Conexao()
 
 
 def criar_tabelas() -> None:
     """Cria as tabelas se ainda não existirem. Chamado na inicialização."""
+    id_auto = "SERIAL PRIMARY KEY" if USANDO_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
     with get_conn() as conn:
         conn.execute(
             "CREATE TABLE IF NOT EXISTS kv ("
@@ -36,7 +72,7 @@ def criar_tabelas() -> None:
         )
         conn.execute(
             "CREATE TABLE IF NOT EXISTS agendamentos ("
-            "  id               INTEGER PRIMARY KEY AUTOINCREMENT,"
+            f"  id               {id_auto},"
             "  nome             TEXT    NOT NULL,"
             "  telefone         TEXT    NOT NULL,"
             "  email            TEXT    NOT NULL,"
@@ -48,18 +84,20 @@ def criar_tabelas() -> None:
             "  criado_em        TEXT    NOT NULL"
             ")"
         )
+    print(f"[banco] usando {'PostgreSQL' if USANDO_POSTGRES else 'SQLite'}.", flush=True)
 
 
 def salvar_segredo() -> bytes:
-    """
-    Lê o segredo HMAC do banco; se não existir, gera e persiste um novo.
-    """
+    """Lê o segredo do token no banco; se não existir, gera e guarda um novo."""
     with get_conn() as conn:
-        row = conn.execute(
-            "SELECT valor FROM kv WHERE nome = '_segredo'"
-        ).fetchone()
+        row = conn.execute("SELECT valor FROM kv WHERE nome = '_segredo'").fetchone()
         if row:
             return row["valor"].encode()
         novo = secrets.token_hex(32)
-        conn.execute("INSERT INTO kv VALUES ('_segredo', ?)", (novo,))
-        return novo.encode()
+        conn.execute(
+            "INSERT INTO kv (nome, valor) VALUES ('_segredo', ?) ON CONFLICT (nome) DO NOTHING",
+            (novo,),
+        )
+    # Relê, caso outro processo tenha gravado primeiro
+    with get_conn() as conn:
+        return conn.execute("SELECT valor FROM kv WHERE nome = '_segredo'").fetchone()["valor"].encode()

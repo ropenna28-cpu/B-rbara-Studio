@@ -42,15 +42,21 @@ def _enviar_lembretes() -> int:
     return enviados
 
 
+def disparar_se_for_hora() -> int:
+    """Envia os lembretes de amanhã se já passou do HORA_LEMBRETE. Retorna quantos foram."""
+    if datetime.now(_FUSO).hour < HORA_LEMBRETE:
+        return 0
+    qtd = _enviar_lembretes()
+    if qtd:
+        print(f"[lembretes] {qtd} e-mail(s) enviado(s).", flush=True)
+    return qtd
+
+
 def _loop() -> None:
     """Loop infinito: verifica a cada 5 minutos se já passou da hora de enviar."""
     while True:
         try:
-            hora_atual = datetime.now(_FUSO).hour
-            if hora_atual >= HORA_LEMBRETE:
-                qtd = _enviar_lembretes()
-                if qtd:
-                    print(f"[lembretes] {qtd} e-mail(s) enviado(s).", flush=True)
+            disparar_se_for_hora()
         except Exception as exc:
             print(f"[lembretes] erro: {exc!r}", flush=True)
 

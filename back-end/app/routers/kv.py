@@ -59,7 +59,7 @@ async def kv_put(nome: str, request: Request) -> dict:
 
     with get_conn() as conn:
         conn.execute(
-            "INSERT INTO kv VALUES (?, ?)"
+            "INSERT INTO kv (nome, valor) VALUES (?, ?)"
             " ON CONFLICT(nome) DO UPDATE SET valor = excluded.valor",
             (nome, json.dumps(dados, ensure_ascii=False)),
         )

@@ -64,7 +64,7 @@ def criar_agendamento(body: AgendamentoInput, request: Request) -> dict:
         cursor = conn.execute(
             "INSERT INTO agendamentos "
             "(nome, telefone, email, servico, data, horario, criado_em) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
             (
                 body.nome,
                 body.telefone,
@@ -76,7 +76,9 @@ def criar_agendamento(body: AgendamentoInput, request: Request) -> dict:
             ),
         )
 
-    return {"id": cursor.lastrowid}
+        novo_id = cursor.fetchone()["id"]
+
+    return {"id": novo_id}
 
 
 @router.get("", dependencies=[Depends(autenticar)])
